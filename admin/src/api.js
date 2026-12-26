@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const BASE = (process.env.REACT_APP_API_URL || 'http://localhost:3000').replace(/\/+$/, '').replace(/\/api\/v1$/, '');
@@ -23,11 +24,15 @@ export async function api(method, path, body) {
       body: body && JSON.stringify(body)
     });
   } catch {
-    throw new Error('Cannot reach the server. Check your internet connection and try again.');
+    throw new Error(tr('Cannot reach the server. Check your internet connection and try again.'));
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && token && path !== '/auth/login') session.write(null);
-  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!res.ok) {
+    const error = new Error(tr(data.error || 'Something went wrong. Please try again.'));
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 

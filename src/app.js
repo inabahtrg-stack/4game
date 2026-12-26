@@ -6,6 +6,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { User, Tournament, Team, Match } = require('./models');
 const { hash, signToken, publicUser, readUser, requireRole } = require('./auth');
 const { generateFixtures, checkSetup } = require('./fixtures');
+const { computeStats } = require('./stats');
 const { buildTables, updateProgress, startedDependants } = require('./progress');
 
 const EVENTS = {
@@ -33,6 +34,7 @@ function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(cors());
+  app.use('/api/v1/tournaments/:id/sponsors', express.json({ limit: '1mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   const api = express.Router();
@@ -233,6 +235,28 @@ function createApp() {
     res.json({ success: true });
   });
 
+  // ---------- Sponsors ----------
+
+  get('/tournaments/:id/sponsors', loadTournament, async (req, res) => {
+    const t = await Tournament.findById(req.params.id).select('+sponsors');
+    res.json(t.sponsors || []);
+  });
+
+  put('/tournaments/:id/sponsors', loadTournament, manage, async (req, res) => {
+    if (!Array.isArray(req.body) || req.body.length > 10) fail(400, 'Add up to 10 sponsors.');
+    const sponsors = req.body.map((x) => {
+      const s = { name: text(x?.name), url: text(x?.url), logo: text(x?.logo) };
+      if (!s.name) fail(400, 'Enter the sponsor name.');
+      if (s.url && !/^https?:\/\/\S{3,300}$/i.test(s.url)) fail(400, 'The sponsor link must start with https://');
+      if (s.logo && (s.logo.length > 90000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s.logo))) {
+        fail(400, 'The logo is not a valid picture.');
+      }
+      return s;
+    });
+    await Tournament.updateOne({ _id: req.params.id }, { $set: { sponsors } }, { runValidators: true });
+    res.json(sponsors);
+  });
+
   // ---------- Teams ----------
 
   const teamView = (team, full) => {
@@ -369,6 +393,10 @@ function createApp() {
     res.json(buildTables(matches, teams, req.tournament.format));
   });
 
+  get('/tournaments/:id/stats', loadTournament, async (req, res) => {
+    res.json(computeStats(await Match.find({ tournamentId: req.tournament._id }), EVENTS));
+  });
+
   // ---------- Matches ----------
 
   const withTournament = async (matches) => {
@@ -387,8 +415,12 @@ function createApp() {
   });
 
   const sendMatch = async (req, res, m) => {
-    const referee = m.refereeId && await User.findById(m.refereeId, 'name');
-    res.json({ ...matchView(m, req.user, req.tournament), refereeName: referee?.name,
+    const [referee, home, away] = await Promise.all([
+      m.refereeId && User.findById(m.refereeId, 'name'),
+      m.homeTeamId && Team.findById(m.homeTeamId, 'squad'),
+      m.awayTeamId && Team.findById(m.awayTeamId, 'squad')
+    ]);
+    res.json({ squads: { home: home?.squad || [], away: away?.squad || [] }, format: req.tournament.format, ...matchView(m, req.user, req.tournament), refereeName: referee?.name,
       canManage: canManage(req.user, req.tournament), tournamentName: req.tournament.name });
   };
 
@@ -414,27 +446,50 @@ function createApp() {
     return m;
   };
 
+  // A referee's phone can work without internet and send everything later, with the
+  // time it happened. Sending the same thing twice must then change nothing.
+  const happenedAt = (value, earliest) => {
+    const at = typeof value === 'string' ? Date.parse(value) : NaN;
+    const now = Date.now();
+    return new Date(at >= earliest && at <= now ? at : now);
+  };
+
   post('/matches/:id/start', loadMatch, score, async (req, res) => {
     if (!req.match.homeTeamId || !req.match.awayTeamId) fail(409, 'The teams for this match are not known yet.');
     const m = await change(req, res, { status: 'scheduled' },
-      { $set: { status: 'live', startedAt: new Date() } }, 'This match has already started.');
+      { $set: { status: 'live', startedAt: happenedAt(req.body?.at, Date.now() - 6 * 3600000) } }, 'This match has already started.');
     await sendMatch(req, res, m);
   });
+
+  const eventId = (body) => (/^[a-f\d]{24}$/.test(body?.id) ? body.id : null);
 
   post('/matches/:id/events', loadMatch, score, async (req, res) => {
     const { type, team } = req.body || {};
     if (!Object.hasOwn(EVENTS, type) || !['home', 'away'].includes(team)) fail(400, 'Unknown event.');
+    const _id = eventId(req.body) || new mongoose.Types.ObjectId().toString();
+    if (req.match.events.id(_id)) return sendMatch(req, res, req.match);
     const started = req.match.startedAt?.getTime() || Date.now();
-    const minute = Math.min(Math.floor((Date.now() - started) / 60000) + 1, 120);
-    const m = await change(req, res, { status: 'live' }, {
-      $push: { events: { type, team, player: text(req.body.player) || undefined, minute } },
+    const timestamp = happenedAt(req.body.at, started);
+    const minute = Math.min(Math.floor((timestamp - started) / 60000) + 1, 120);
+    const m = await change(req, res, { status: 'live', 'events._id': { $ne: _id } }, {
+      $push: { events: { _id, type, team, player: text(req.body.player) || undefined, minute, timestamp } },
       $inc: { [`${team}Score`]: EVENTS[type], [`${team}Tries`]: isTry(type) ? 1 : 0 }
     }, 'The match is not live.');
     await sendMatch(req, res, m);
   });
 
+  // Adds the player to something that is already scored, so scoring itself is one tap.
+  post('/matches/:id/player', loadMatch, score, async (req, res) => {
+    const m = await change(req, res, { 'events._id': eventId(req.body) }, req.body?.player
+      ? { $set: { 'events.$.player': text(req.body.player).slice(0, 80) } }
+      : { $unset: { 'events.$.player': 1 } }, 'The match has changed. Please try again.');
+    await sendMatch(req, res, m);
+  });
+
   post('/matches/:id/undo', loadMatch, score, async (req, res) => {
-    const last = req.match.events.at(-1);
+    const id = eventId(req.body);
+    const last = id ? req.match.events.id(id) : req.match.events.at(-1);
+    if (id && !last) return sendMatch(req, res, req.match); // already undone
     if (!last) fail(409, 'There is nothing to undo.');
     const m = await change(req, res, { status: 'live', 'events._id': last._id }, {
       $pull: { events: { _id: last._id } },

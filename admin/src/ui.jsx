@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { lang, tr, trName } from './i18n';
 
-const fmt = (options) => new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', ...options });
+const fmt = (options) => new Intl.DateTimeFormat(lang === 'ms' ? 'ms-MY' : 'en-MY', { timeZone: 'Asia/Kuala_Lumpur', ...options });
 const DATE = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const TIME = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const date = (v) => (v ? DATE.format(new Date(v)) : 'Date to be set');
+export const date = (v) => (v ? DATE.format(new Date(v)) : tr('Date to be set'));
 export const time = (v) => (v ? TIME.format(new Date(v)) : '--:--');
 export const isoLocal = (v) => (v ? new Date(new Date(v).getTime() + 8 * 3600000).toISOString().slice(0, 16) : '');
 
-export const STATUS = { draft: 'Draft', registration: 'Registration open', active: 'In progress', completed: 'Finished' };
-export const TYPES = { pools: 'Pools, then knockout', league: 'League', knockout: 'Knockout' };
+export const STATUS = { draft: tr('Draft'), registration: tr('Registration open'), active: tr('In progress'), completed: tr('Finished') };
+export const TYPES = { pools: tr('Pools, then knockout'), league: tr('League'), knockout: tr('Knockout') };
 
 export const Alert = ({ children }) => (children ? <p className="alert" role="alert">{children}</p> : null);
 export const Empty = ({ title, children }) => (
@@ -28,35 +29,35 @@ export function Loading({ state, children }) {
   if (state.error) {
     return (
       <div className="empty">
-        <strong>This page could not load</strong>
+        <strong>{tr('This page could not load')}</strong>
         <p>{state.error}</p>
-        <button className="btn" onClick={state.reload}>Try again</button>
+        <button className="btn" onClick={state.reload}>{tr('Try again')}</button>
       </div>
     );
   }
-  return <p className="loading" role="status">{slow ? 'Waking the server up. This can take up to a minute.' : 'Loading'}</p>;
+  return <p className="loading" role="status">{slow ? tr('Waking the server up. This can take up to a minute.') : tr('Loading')}</p>;
 }
 
 export const Field = ({ label, hint, children }) => (
   <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
 );
 
-export function MatchRow({ m, showTournament }) {
+export function MatchRow({ m, showTournament, base = '#/m/' }) {
   const played = m.status !== 'scheduled';
   const side = (s) => (
     <span className={`side ${m.status === 'completed' && m.winner === s ? 'won' : ''} ${m[`${s}TeamId`] ? '' : 'tbd'}`}>
-      <span className="name">{m[`${s}TeamName`]}</span>
+      <span className="name">{trName(m[`${s}TeamName`])}</span>
       {played && <span className="num">{m[`${s}Score`]}</span>}
     </span>
   );
   return (
-    <a className={`match ${m.status}`} href={`#/m/${m._id}`}>
+    <a className={`match ${m.status}`} href={`${base}${m._id}`}>
       <span className="when">
-        {m.status === 'live' ? <b className="live">Live</b> : <b>{time(m.startTime)}</b>}
+        {m.status === 'live' ? <b className="live">{tr('Live')}</b> : <b>{time(m.startTime)}</b>}
         <span>{m.pitch}</span>
       </span>
       <span className="sides">{side('home')}{side('away')}</span>
-      <span className="what">{showTournament ? m.tournamentName : m.roundName}<small>{m.code}</small></span>
+      <span className="what">{showTournament ? m.tournamentName : trName(m.roundName)}<small>{m.code}</small></span>
     </a>
   );
 }

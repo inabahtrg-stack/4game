@@ -214,6 +214,38 @@ test('two phones: every try counts once', async () => {
   assert.equal(m.homeScore, m.events.filter((e) => e.team === 'home').length * 5);
 });
 
+test('offline phone: things sent again or late are counted once, at the right time', async () => {
+  const f = await find('F');
+  const before = await Match.findById(f._id);
+  const start = new Date(before.startedAt.getTime() - 10 * 60000);
+  await Match.updateOne({ _id: f._id }, { startedAt: start });
+  const id = 'a'.repeat(24);
+  const at = new Date(start.getTime() + 4.5 * 60000).toISOString();
+  const send = () => ok('POST', `/matches/${f._id}/events`, { id, at, type: 'try', team: 'home' }, organizer);
+  await Promise.allSettled([send(), send()]);
+  await send();
+  let m = await ok('POST', `/matches/${f._id}/player`, { id, player: 'Ali' }, organizer);
+  assert.equal(m.homeScore, before.homeScore + 5);
+  assert.deepEqual([m.events.at(-1).minute, m.events.at(-1).player], [5, 'Ali']);
+  assert.equal(m.squads.home[0].name, 'P');
+  assert.deepEqual((await ok('GET', `/tournaments/${tid}/stats`)).map((p) => [p.player, p.tries, p.points]), [['Ali', 2, 10]]);
+  assert.equal((await call('POST', `/matches/${f._id}/player`, { id, player: 'X' })).status, 401);
+  for (let i = 0; i < 2; i++) m = await ok('POST', `/matches/${f._id}/undo`, { id }, organizer);
+  assert.equal(m.homeScore, before.homeScore);
+});
+
+test('sponsors: only safe links and pictures', async () => {
+  const put = (s, token = organizer) => call('PUT', `/tournaments/${tid}/sponsors`, s, token);
+  const logo = 'data:image/png;base64,AAAA';
+  assert.equal((await put([{ name: 'Kedai Demo', url: 'https://example.com', logo }])).status, 200);
+  assert.equal((await put([{ name: 'X' }], other)).status, 403);
+  for (const bad of [{ name: 'X', url: 'javascript:alert(1)' }, { name: 'X', logo: 'data:image/svg+xml;base64,AAAA' }, { url: 'https://example.com' }]) {
+    assert.equal((await put([bad])).status, 400);
+  }
+  assert.equal((await ok('GET', `/tournaments/${tid}/sponsors`))[0].logo, logo);
+  assert.equal((await ok('GET', `/tournaments/${tid}`)).sponsors, undefined);
+});
+
 test('delete removes the teams and matches too', async () => {
   await ok('DELETE', `/tournaments/${tid}`, undefined, organizer);
   assert.equal(await Match.countDocuments(), 0);

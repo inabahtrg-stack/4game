@@ -9,3 +9,6 @@ build/
 .idea/
 *.swp
 *.swo
+*.keystore
+*.jks
+*.apk

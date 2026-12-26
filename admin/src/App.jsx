@@ -3,7 +3,9 @@ import { api, session, useAction, useLoad } from './api';
 import { Alert, Empty, Field, Loading, MatchRow, STATUS, date } from './ui';
 import Tournament from './Tournament';
 import Match from './Match';
-import { TournamentForm } from './Manage';
+import Screen from './Screen';
+import { lang, setLang, tr } from './i18n';
+import Dashboard from './Dashboard';
 
 const useHash = () => {
   const [hash, setHash] = useState(window.location.hash);
@@ -29,60 +31,114 @@ const useSession = () => {
   return value?.user;
 };
 
-export default function App() {
-  const [page, id, tab] = useHash();
-  const user = useSession();
-  const staff = ['admin', 'organizer'].includes(user?.role);
-  const link = (to, label) => (
-    <a href={`#/${to}`} aria-current={(page || '') === to ? 'page' : undefined}>{label}</a>
-  );
+export const LangButton = () => (
+  <button className="lang" lang={lang === 'ms' ? 'en' : 'ms'} onClick={() => setLang(lang === 'ms' ? 'en' : 'ms')}>
+    {lang === 'ms' ? 'English' : 'Bahasa Melayu'}
+  </button>
+);
 
+// Two parts share one address: the app for fans, teams and referees, and the
+// dashboard for organisers and admins at #/dashboard.
+export default function App() {
+  const path = useHash();
+  const user = useSession();
+  if (path[0] === 'screen' && path[1]) return <Screen id={path[1]} />;
+  return path[0] === 'dashboard'
+    ? <Dashboard path={path.slice(1)} user={user} />
+    : <PhoneApp path={path} user={user} />;
+}
+
+function PhoneApp({ path: [page, id, tab], user }) {
+  const staff = ['admin', 'organizer'].includes(user?.role);
   let view;
   if (page === 't' && id) view = <Tournament key={id + user?.id} id={id} tab={tab} />;
   else if (page === 'm' && id) view = <Match key={id + user?.id} id={id} />;
   else if (page === 'login') view = <Login user={user} />;
-  else if (!page) view = <Home key={user?.id} staff={staff} />;
+  else if (!page) view = <Home key={user?.id} />;
   else if (!user) view = <Login user={user} />;
-  else if (page === 'new' && staff) view = <NewTournament />;
   else if (page === 'my-matches') view = <MyMatches />;
-  else if (page === 'people' && user.role === 'admin') view = <People me={user} />;
   else if (page === 'account') view = <Account user={user} />;
-  else view = <Empty title="Page not found"><a href="#/">Go to all tournaments</a></Empty>;
-
+  else view = <NotFound />;
+  const link = (to, label, icon) => (
+    <a href={`#/${to}`} aria-current={(page || '') === to ? 'page' : undefined}><Icon name={icon} />{label}</a>
+  );
   return (
-    <>
+    <div className="phone">
       <header className="top">
         <div className="wrap">
-          <a className="logo" href="#/" aria-label="4Game home"><b>4</b>Game</a>
-          <nav>
-            {link('', 'Tournaments')}
-            {user?.role === 'referee' && link('my-matches', 'My matches')}
-            {user?.role === 'admin' && link('people', 'People')}
-            {user ? link('account', 'Account') : link('login', 'Sign in')}
-          </nav>
+          <a className="logo" href="#/" aria-label="4Game"><b>4</b>Game</a>
+          <LangButton />
         </div>
       </header>
       <main className="wrap">{view}</main>
-    </>
+      <nav className="bottom" aria-label={tr('Menu')}>
+        {link('', tr('Tournaments'), 'cup')}
+        {user?.role === 'referee' && link('my-matches', tr('My matches'), 'whistle')}
+        {staff && <a href="#/dashboard"><Icon name="board" />{tr('Dashboard')}</a>}
+        {user ? link('account', tr('Account'), 'person') : link('login', tr('Sign in'), 'person')}
+      </nav>
+    </div>
   );
 }
 
-function Home({ staff }) {
+const PATHS = {
+  cup: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 4 5M17 6h3c0 3-1 5-4 5M12 14v4M8 20h8',
+  whistle: 'M3 9h11l7-2v4l-6 1a6 6 0 1 1-12 1zM9 14h.01',
+  board: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
+  person: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20c1-4 4-6 8-6s7 2 8 6'
+};
+export const Icon = ({ name }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
+);
+
+export const NotFound = () => <Empty title={tr('Page not found')}><a href="#/">{tr('Go to all tournaments')}</a></Empty>;
+
+// Android and desktop browsers offer to install. On an iPhone the person does it by hand.
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  window.dispatchEvent(new Event('4game-install'));
+});
+
+function InstallCard() {
+  const [ready, setReady] = useState(!!installEvent);
+  const [hidden, setHidden] = useState(() => localStorage.getItem('4game-install') === 'no');
+  useEffect(() => {
+    const update = () => setReady(true);
+    window.addEventListener('4game-install', update);
+    return () => window.removeEventListener('4game-install', update);
+  }, []);
+  const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (installed || hidden || !(ready || iphone)) return null;
+  const close = () => { localStorage.setItem('4game-install', 'no'); setHidden(true); };
+  return (
+    <div className="install">
+      <p><strong>{tr('Put 4Game on your home screen')}</strong>
+        {iphone ? tr('Tap the Share button, then Add to Home Screen.') : tr('It opens like an app. No app store needed.')}</p>
+      <div className="buttons">
+        {!iphone && <button className="btn primary" onClick={async () => { installEvent.prompt(); await installEvent.userChoice; close(); }}>{tr('Install')}</button>}
+        <button className="btn" onClick={close}>{tr('Not now')}</button>
+      </div>
+    </div>
+  );
+}
+
+function Home() {
   const live = useLoad('/matches/live', 15);
   const list = useLoad('/tournaments', 60);
   return (
     <>
+      <InstallCard />
       {live.data?.length > 0 && (
         <section>
-          <h2>Playing now</h2>
+          <h2>{tr('Playing now')}</h2>
           <div className="list">{live.data.map((m) => <MatchRow key={m._id} m={m} showTournament />)}</div>
         </section>
       )}
       <section>
-        <div className="bar">
-          <h1>Tournaments</h1>
-          {staff && <a className="btn primary" href="#/new">New tournament</a>}
-        </div>
+        <h1 className="pagetitle">{tr('Tournaments')}</h1>
         <Loading state={list}>
           {(all) => (all.length ? (
             <div className="cards">
@@ -91,14 +147,14 @@ function Home({ staff }) {
                   <span className={`tag ${t.status}`}>{STATUS[t.status]}</span>
                   <h3>{t.name}</h3>
                   <p>{date(t.startDate)}</p>
-                  <p>{t.venue || 'Venue to be set'}</p>
-                  <p className="quiet">{t.teamCount} {t.teamCount === 1 ? 'team' : 'teams'}, {t.format}</p>
+                  <p>{t.venue || tr('Venue to be set')}</p>
+                  <p className="quiet">{tr('{n} teams', { n: t.teamCount })}, {t.format}</p>
                 </a>
               ))}
             </div>
           ) : (
-            <Empty title="No tournaments yet">
-              {staff ? 'Create the first one with the button above.' : 'Tournaments appear here when an organiser opens them.'}
+            <Empty title={tr('No tournaments yet')}>
+              {tr('Tournaments appear here when an organiser opens them.')}
             </Empty>
           ))}
         </Loading>
@@ -107,24 +163,7 @@ function Home({ staff }) {
   );
 }
 
-function NewTournament() {
-  const { busy, error, run } = useAction();
-  return (
-    <section className="narrow">
-      <h1>New tournament</h1>
-      <p className="lead">It stays private until you open registration or make the fixtures.</p>
-      <TournamentForm
-        busy={busy} error={error} label="Create tournament"
-        onSave={(body) => run(async () => {
-          const t = await api('POST', '/tournaments', body);
-          window.location.hash = `#/t/${t._id}/teams`;
-        })}
-      />
-    </section>
-  );
-}
-
-function Login({ user }) {
+export function Login({ user }) {
   const { busy, error, run } = useAction();
   const submit = (e) => {
     e.preventDefault();
@@ -132,19 +171,19 @@ function Login({ user }) {
     run(async () => {
       const s = await api('POST', '/auth/login', form);
       session.write(s);
-      if (window.location.hash === '#/login') window.location.hash = s.user.role === 'referee' ? '#/my-matches' : '#/';
+      if (window.location.hash === '#/login') window.location.hash = s.user.role === 'referee' ? '#/my-matches' : '#/dashboard';
     });
   };
-  if (user) return <Empty title={`You are signed in as ${user.name}`}><a href="#/">Go to all tournaments</a></Empty>;
+  if (user) return <Empty title={tr('You are signed in as {name}', { name: user.name })}><a href="#/">{tr('Go to all tournaments')}</a></Empty>;
   return (
     <section className="narrow">
-      <h1>Sign in</h1>
-      <p className="lead">For organisers and referees. Fans and teams do not need an account.</p>
+      <h1>{tr('Sign in')}</h1>
+      <p className="lead">{tr('For organisers and referees. Fans and teams do not need an account.')}</p>
       <form className="panel" onSubmit={submit}>
-        <Field label="Email"><input name="email" type="email" autoComplete="username" required /></Field>
-        <Field label="Password"><input name="password" type="password" autoComplete="current-password" required /></Field>
+        <Field label={tr('Email')}><input name="email" type="email" autoComplete="username" required /></Field>
+        <Field label={tr('Password')}><input name="password" type="password" autoComplete="current-password" required /></Field>
         <Alert>{error}</Alert>
-        <button className="btn primary" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
+        <button className="btn primary" disabled={busy}>{busy ? tr('Signing in') : tr('Sign in')}</button>
       </form>
     </section>
   );
@@ -154,80 +193,19 @@ function MyMatches() {
   const list = useLoad('/matches/mine', 30);
   return (
     <section>
-      <h1>My matches</h1>
+      <h1>{tr('My matches')}</h1>
       <Loading state={list}>
         {(all) => (all.length
           ? <div className="list">{all.map((m) => <MatchRow key={m._id} m={m} showTournament />)}</div>
-          : <Empty title="No matches yet">An organiser gives you matches. They appear here.</Empty>)}
+          : <Empty title={tr('No matches yet')}>{tr('An organiser gives you matches. They appear here.')}</Empty>)}
       </Loading>
     </section>
   );
 }
 
-const ROLE = { admin: 'Admin', organizer: 'Organiser', referee: 'Referee' };
+export const ROLE = { admin: tr('Admin'), organizer: tr('Organiser'), referee: tr('Referee') };
 
-function People({ me }) {
-  const list = useLoad('/users');
-  const { busy, error, run } = useAction();
-  const [done, setDone] = useState('');
-  const add = (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const body = Object.fromEntries(new FormData(form));
-    setDone('');
-    run(async () => {
-      await api('POST', '/users', body);
-      form.reset();
-      setDone(`${body.name} can sign in now. Send them the email and password you typed.`);
-      await list.reload();
-    });
-  };
-  const remove = (u) => {
-    if (window.confirm(`Remove ${u.name}? They will not be able to sign in.`)) {
-      run(async () => { await api('DELETE', `/users/${u.id}`); await list.reload(); });
-    }
-  };
-  return (
-    <section>
-      <h1>People</h1>
-      <div className="split">
-        <form className="panel" onSubmit={add}>
-          <h3>Add a person</h3>
-          <Field label="Name"><input name="name" required maxLength={80} /></Field>
-          <Field label="Email"><input name="email" type="email" autoComplete="off" required /></Field>
-          <Field label="Role">
-            <select name="role" defaultValue="referee">
-              <option value="referee">Referee: scores the matches given to them</option>
-              <option value="organizer">Organiser: runs their own tournaments</option>
-              <option value="admin">Admin: can do everything</option>
-            </select>
-          </Field>
-          <Field label="First password" hint="At least 8 characters. They can change it later.">
-            <input name="password" type="text" minLength={8} autoComplete="off" required />
-          </Field>
-          <Alert>{error}</Alert>
-          {done && <p className="good" role="status">{done}</p>}
-          <button className="btn primary" disabled={busy}>Add person</button>
-        </form>
-        <Loading state={list}>
-          {(all) => (
-            <ul className="rows">
-              {all.map((u) => (
-                <li key={u.id}>
-                  <div><strong>{u.name}</strong><small>{u.email}</small></div>
-                  <span className="tag">{ROLE[u.role] || u.role}</span>
-                  {u.id !== me.id && <button className="btn small" onClick={() => remove(u)} disabled={busy}>Remove</button>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Loading>
-      </div>
-    </section>
-  );
-}
-
-function Account({ user }) {
+export function Account({ user }) {
   const { busy, error, run } = useAction();
   const [done, setDone] = useState(false);
   const submit = (e) => {
@@ -244,18 +222,18 @@ function Account({ user }) {
     <section className="narrow">
       <div className="bar">
         <h1>{user.name}</h1>
-        <button className="btn" onClick={() => { session.write(null); window.location.hash = '#/'; }}>Sign out</button>
+        <button className="btn" onClick={() => { session.write(null); window.location.hash = '#/'; }}>{tr('Sign out')}</button>
       </div>
       <p className="lead">{user.email}, {(ROLE[user.role] || user.role).toLowerCase()}</p>
       <form className="panel" onSubmit={submit}>
-        <h3>Change password</h3>
-        <Field label="Current password"><input name="current" type="password" autoComplete="current-password" required /></Field>
-        <Field label="New password" hint="At least 8 characters.">
+        <h3>{tr('Change password')}</h3>
+        <Field label={tr('Current password')}><input name="current" type="password" autoComplete="current-password" required /></Field>
+        <Field label={tr('New password')} hint={tr('At least 8 characters.')}>
           <input name="password" type="password" minLength={8} autoComplete="new-password" required />
         </Field>
         <Alert>{error}</Alert>
-        {done && <p className="good" role="status">Your password is changed.</p>}
-        <button className="btn primary" disabled={busy}>Change password</button>
+        {done && <p className="good" role="status">{tr('Your password is changed.')}</p>}
+        <button className="btn primary" disabled={busy}>{tr('Change password')}</button>
       </form>
     </section>
   );

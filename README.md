@@ -3,7 +3,15 @@
 Rugby tournaments: team registration, fixtures, live scores, standings and a knockout bracket.
 
 - `server.js`, `src/`: the API (Express and MongoDB), hosted on Render
-- `admin/`: the website for fans, organisers and referees (React), hosted on Vercel
+- `admin/`: the website (React), hosted on Vercel. One address, three parts:
+  - `/`: the app for fans, teams and referees. It installs on a phone from the browser.
+  - `/#/dashboard`: the dashboard for organisers and admins
+  - `/#/screen/ID`: a big screen for the field, opened from the dashboard
+- `android/`: the Android app, a small shell that opens the website. Build it with `android/build.sh`. Website changes reach it without a new APK.
+
+Referees can score without internet. Taps wait on the phone and are sent when it is back.
+
+Texts are in English in the code. Bahasa Melayu is in `admin/src/ms.json`, and a test fails if a text is missing there.
 
 ## Settings on Render
 

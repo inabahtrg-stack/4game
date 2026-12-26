@@ -34,7 +34,12 @@ const Tournament = mongoose.model('Tournament', new Schema({
   matchMinutes: { type: Number, min: 5, max: 120, default: 15 },
   breakMinutes: { type: Number, min: 0, max: 60, default: 5 },
   pitches: { type: [String], default: ['Pitch 1'] },
-  createdBy: { type: ObjectId, ref: 'User' }
+  createdBy: { type: ObjectId, ref: 'User' },
+  // Logos are kept small and are loaded only when they are asked for.
+  sponsors: {
+    type: [{ _id: false, name: { type: String, trim: true, maxlength: 80 }, url: String, logo: String }],
+    select: false
+  }
 }, { timestamps: true }));
 
 const Team = mongoose.model('Team', new Schema({
