@@ -1,39 +1,30 @@
 {
   "name": "4game",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "private": true,
   "description": "Rugby Tournament Management Platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
     "build": "echo 'Build complete'",
-    "test": "echo 'Tests coming soon'"
+    "test": "node --test test/*.test.js"
   },
-  "keywords": [
-    "rugby",
-    "tournament",
-    "sports"
-  ],
-  "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^1.4.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",
     "express": "^4.18.2",
+    "express-rate-limit": "^8.0.0",
     "jsonwebtoken": "^9.0.0",
-    "mongoose": "^9.7.0",
-    "node": "^26.3.0",
-    "socket.io": "^4.6.0"
+    "mongoose": "^9.7.0"
   },
   "devDependencies": {
+    "mongodb-memory-server-core": "^11.0.0",
     "nodemon": "^3.1.14"
   },
   "engines": {
     "node": "24.x"
-  },
-  "allowScripts": {
-    "node@26.3.0": true
   }
 }
