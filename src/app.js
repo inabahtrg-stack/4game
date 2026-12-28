@@ -138,7 +138,8 @@ function createApp() {
   });
 
   get('/users', admin, async (req, res) => {
-    res.json((await User.find({ active: true }).sort('name')).map(publicUser));
+    // Closed accounts from before are listed too, so that their data can be deleted.
+    res.json((await User.find().sort('name')).map((u) => ({ ...publicUser(u), active: u.active })));
   });
 
   const ROLES = ['referee', 'organizer', 'admin'];
@@ -159,7 +160,8 @@ function createApp() {
 
   del('/users/:id', admin, async (req, res) => {
     if (String(req.user._id) === req.params.id) fail(400, 'You cannot remove your own account.');
-    await User.updateOne({ _id: req.params.id }, { $set: { active: false }, $inc: { tokenVersion: 1 } });
+    await Match.updateMany({ refereeId: req.params.id }, { $set: { refereeId: null } });
+    await User.deleteOne({ _id: req.params.id });
     res.json({ success: true });
   });
 
@@ -305,10 +307,16 @@ function createApp() {
     if (!manager && !(text(data.contactPerson) && text(data.phone))) {
       fail(400, 'Enter a contact person and a phone number.');
     }
+    if (!manager && req.body.consent !== true) fail(400, 'Please read and accept the privacy notice.');
+    if (!manager && data.squad?.length && req.body.playersConsent !== true) {
+      fail(400, 'Please confirm that the players agree to show their names.');
+    }
     await checkOpen(t);
     await checkTeamName(t, data.name);
     await checkRoom(t);
-    const team = await Team.create({ ...data, tournamentId: t._id, status: manager ? 'approved' : 'pending' });
+    const team = await Team.create({ ...data, tournamentId: t._id, status: manager ? 'approved' : 'pending',
+      ...(!manager && { consentAt: new Date(), ...(data.squad?.length && { playersConsentAt: new Date() }) })
+    });
     res.status(201).json(teamView(team, true));
   });
 
@@ -333,6 +341,27 @@ function createApp() {
     team.set(data);
     if (status) team.status = status;
     await team.save();
+    res.json(teamView(team, true));
+  });
+
+  // Deletes personal data and keeps the results: one player by name, or the contact and all players.
+  post('/teams/:id/forget', loadTeam, manage, async (req, res) => {
+    const { team } = req;
+    const player = text(req.body?.player).toLowerCase();
+    if (req.body?.player !== undefined && !player) fail(400, 'Enter a name.');
+    const gone = (name) => !player || text(name).toLowerCase() === player;
+    team.squad = team.squad.filter((p) => !gone(p.name));
+    if (!player) team.set({ contactPerson: undefined, phone: undefined, email: undefined });
+    await team.save();
+    for (const side of ['home', 'away']) {
+      const played = await Match.find({ [`${side}TeamId`]: team._id }, 'events');
+      const names = [...new Set(played.flatMap((m) => m.events)
+        .filter((e) => e.team === side && e.player && gone(e.player)).map((e) => e.player))];
+      if (names.length) {
+        await Match.updateMany({ [`${side}TeamId`]: team._id }, { $unset: { 'events.$[e].player': '' } },
+          { arrayFilters: [{ 'e.team': side, 'e.player': { $in: names } }] });
+      }
+    }
     res.json(teamView(team, true));
   });
 

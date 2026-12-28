@@ -6,6 +6,7 @@ import Match from './Match';
 import Screen from './Screen';
 import { lang, setLang, tr } from './i18n';
 import Dashboard from './Dashboard';
+import Legal, { LegalLinks } from './Legal';
 
 const useHash = () => {
   const [hash, setHash] = useState(window.location.hash);
@@ -53,6 +54,7 @@ function PhoneApp({ path: [page, id, tab], user }) {
   let view;
   if (page === 't' && id) view = <Tournament key={id + user?.id} id={id} tab={tab} />;
   else if (page === 'm' && id) view = <Match key={id + user?.id} id={id} />;
+  else if (page === 'privacy' || page === 'terms') view = <Legal key={page} page={page} />;
   else if (page === 'login') view = <Login user={user} />;
   else if (!page) view = <Home key={user?.id} />;
   else if (!user) view = <Login user={user} />;
@@ -71,6 +73,7 @@ function PhoneApp({ path: [page, id, tab], user }) {
         </div>
       </header>
       <main className="wrap">{view}</main>
+      <footer className="wrap"><LegalLinks /></footer>
       <nav className="bottom" aria-label={tr('Menu')}>
         {link('', tr('Tournaments'), 'cup')}
         {user?.role === 'referee' && link('my-matches', tr('My matches'), 'whistle')}
@@ -235,6 +238,11 @@ export function Account({ user }) {
         {done && <p className="good" role="status">{tr('Your password is changed.')}</p>}
         <button className="btn primary" disabled={busy}>{tr('Change password')}</button>
       </form>
+      <div className="panel">
+        <h3>{tr('Your data')}</h3>
+        <p>{tr('We keep your name, email, role and a scrambled password. To correct or delete your account, ask an admin of this site. Deleting it removes all of these.')}</p>
+        <LegalLinks />
+      </div>
     </section>
   );
 }

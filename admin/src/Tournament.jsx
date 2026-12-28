@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api, useAction, useLoad } from './api';
 import { tr, trName } from './i18n';
+import { parseSquad } from './squad';
 import { Alert, Empty, Field, Loading, MatchRow, STATUS, TYPES, date } from './ui';
 import { SponsorStrip } from './Sponsors';
 import { shareTable, ShareLink } from './share';
@@ -245,19 +246,17 @@ function Teams({ t }) {
 }
 
 // One player per line, with an optional shirt number: "10 Ali" or "Ali".
-export const parseSquad = (value) => value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-  const m = line.match(/^(\d{1,3})[.)\s-]+(.+)$/);
-  return m ? { number: Number(m[1]), name: m[2] } : { name: line };
-});
-
 function Register({ t }) {
   const { busy, error, run } = useAction();
   const [sent, setSent] = useState('');
+  const [squad, setSquad] = useState('');
   const submit = (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
     run(async () => {
-      const team = await api('POST', `/tournaments/${t._id}/teams`, { ...body, squad: parseSquad(body.squad) });
+      const team = await api('POST', `/tournaments/${t._id}/teams`, {
+        ...body, squad: parseSquad(squad), consent: body.consent === 'on', playersConsent: body.playersConsent === 'on'
+      });
       setSent(team.name);
     });
   };
@@ -275,9 +274,20 @@ function Register({ t }) {
       <Field label={tr('Contact person')}><input name="contactPerson" autoComplete="name" required maxLength={120} /></Field>
       <Field label={tr('Phone')} hint={tr('Only the organiser can see your contact details.')}><input name="phone" type="tel" autoComplete="tel" required maxLength={40} /></Field>
       <Field label={tr('Email (optional)')}><input name="email" type="email" autoComplete="email" maxLength={200} /></Field>
-      <Field label={tr('Players (optional)')} hint={tr('One player on each line, for example: 10 Ali. The list is public.')}>
-        <textarea name="squad" rows={6} />
+      <Field label={tr('Players (optional)')} hint={tr('One player on each line, for example: 10 Ali. Everyone can see this list. For junior teams, write only a first name or a shirt number.')}>
+        <textarea rows={6} value={squad} onChange={(e) => setSquad(e.target.value)} />
       </Field>
+      {squad.trim() && (
+        <label className="tick">
+          <input type="checkbox" name="playersConsent" required />
+          <span>{tr('The players agree that their names are shown to everyone. For players under 18, a parent or guardian agrees.')}</span>
+        </label>
+      )}
+      <label className="tick">
+        <input type="checkbox" name="consent" required />
+        <span>{tr('I agree that my details are used to run this tournament, as explained in the privacy notice.')}</span>
+      </label>
+      <p className="quiet"><a href="#/privacy" target="_blank" rel="noreferrer">{tr('Privacy notice')}</a> · <a href="#/terms" target="_blank" rel="noreferrer">{tr('Terms of use')}</a></p>
       <Alert>{error}</Alert>
       <button className="btn primary" disabled={busy}>{busy ? tr('Sending') : tr('Register team')}</button>
     </form>

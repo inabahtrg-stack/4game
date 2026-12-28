@@ -77,6 +77,10 @@ test('accounts: password change and removal end old logins', async () => {
   await ok('GET', '/auth/me', undefined, token);
   await ok('DELETE', `/users/${u.id}`, undefined, admin);
   assert.equal((await call('GET', '/auth/me', undefined, token)).status, 401);
+  assert.equal(await User.countDocuments({ email: 'temp@x.test' }), 0, 'nothing is kept');
+  const old = (await ok('GET', '/users', undefined, admin)).find((x) => x.email === 'old@x.test');
+  assert.equal(old.active, false);
+  await ok('DELETE', `/users/${old.id}`, undefined, admin);
 });
 
 test('accounts: ADMIN_PASSWORD resets only when it changes', async () => {
@@ -114,8 +118,10 @@ test('tournament: drafts are private and only the owner can change it', async ()
 });
 
 test('teams: public sign-up waits for approval and contacts stay private', async () => {
-  const body = (i) => ({ name: `Team ${i}`, contactPerson: 'Someone', phone: '0123', status: 'approved', squad: [{ name: 'P', number: 1 }] });
+  const body = (i) => ({ name: `Team ${i}`, contactPerson: 'Someone', phone: '0123', status: 'approved', squad: [{ name: 'P', number: 1 }], consent: true, playersConsent: true });
   assert.equal((await call('POST', `/tournaments/${tid}/teams`, { name: 'No contact' })).status, 400);
+  assert.equal((await call('POST', `/tournaments/${tid}/teams`, { ...body(1), consent: undefined })).status, 400);
+  assert.equal((await call('POST', `/tournaments/${tid}/teams`, { ...body(1), playersConsent: false })).status, 400);
   for (let i = 1; i <= 8; i++) {
     const team = await ok('POST', `/tournaments/${tid}/teams`, body(i));
     assert.equal(team.status, 'pending');
@@ -250,4 +256,34 @@ test('delete removes the teams and matches too', async () => {
   await ok('DELETE', `/tournaments/${tid}`, undefined, organizer);
   assert.equal(await Match.countDocuments(), 0);
   assert.equal((await call('GET', '/tournaments/not-an-id')).status, 404);
+});
+
+test('privacy: names and contacts can be removed, results stay', async () => {
+  const t = await ok('POST', '/tournaments', { name: 'Small', startDate: '2027-03-01', bracketType: 'league' }, organizer);
+  await ok('PUT', `/tournaments/${t._id}/registration`, { open: true }, organizer);
+  const ref = await ok('POST', '/users', { role: 'referee', name: 'Gone', email: 'gone@x.test', password: PASSWORD }, admin);
+  for (const name of ['One', 'Two']) {
+    const team = await ok('POST', `/tournaments/${t._id}/teams`, {
+      name, contactPerson: 'Someone', phone: '0123', email: 'a@b.test', squad: [{ name: 'Ali' }, { name: 'Budi' }], consent: true, playersConsent: true
+    });
+    await ok('PUT', `/teams/${team._id}`, { status: 'approved' }, organizer);
+  }
+  const [m] = await ok('POST', `/tournaments/${t._id}/fixtures`, {}, organizer);
+  await ok('PUT', `/matches/${m._id}`, { refereeId: ref.id }, organizer);
+  await ok('POST', `/matches/${m._id}/start`, {}, organizer);
+  for (const [team, player] of [['home', 'Ali'], ['home', 'ALI'], ['home', 'Budi'], ['away', 'Ali']]) {
+    await ok('POST', `/matches/${m._id}/events`, { type: 'try', team, player }, organizer);
+  }
+  assert.equal((await call('POST', `/teams/${m.homeTeamId}/forget`, {}, other)).status, 403);
+  assert.equal((await call('POST', `/teams/${m.homeTeamId}/forget`, { player: ' ' }, organizer)).status, 400);
+  await ok('POST', `/teams/${m.homeTeamId}/forget`, { player: 'ali' }, organizer);
+  let now = await ok('GET', `/matches/${m._id}`);
+  assert.deepEqual(now.events.map((e) => e.player), [undefined, undefined, 'Budi', 'Ali']);
+  assert.deepEqual(now.squads.home.map((p) => p.name), ['Budi']);
+  const team = await ok('POST', `/teams/${m.homeTeamId}/forget`, {}, organizer);
+  assert.deepEqual([team.phone, team.email, team.contactPerson, team.squad.length], [undefined, undefined, undefined, 0]);
+  await ok('DELETE', `/users/${ref.id}`, undefined, admin);
+  now = await ok('GET', `/matches/${m._id}`);
+  assert.deepEqual([now.homeScore, now.awayScore, now.refereeId, now.refereeName], [15, 5, null, undefined]);
+  assert.deepEqual(now.events.map((e) => e.player), [undefined, undefined, undefined, 'Ali']);
 });

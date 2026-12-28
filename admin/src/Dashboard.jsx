@@ -5,6 +5,7 @@ import { Account, Icon, LangButton, Login, NotFound, ROLE } from './App';
 import { Alert, Empty, Field, Loading, STATUS, date } from './ui';
 import ManageTournament, { TournamentForm } from './Manage';
 import Match from './Match';
+import { LegalLinks } from './Legal';
 
 export default function Dashboard({ path: [page, id, tab], user }) {
   if (!user) return <main className="wrap"><Login user={user} /></main>;
@@ -39,6 +40,7 @@ export default function Dashboard({ path: [page, id, tab], user }) {
           <a href="#/"><Icon name="cup" />{tr('Open the app')}</a>
         </nav>
         <LangButton />
+        <LegalLinks />
       </aside>
       <main>{view}</main>
     </div>
@@ -108,7 +110,7 @@ function People({ me }) {
     });
   };
   const remove = (u) => {
-    if (window.confirm(tr('Remove {name}? They will not be able to sign in.', { name: u.name }))) {
+    if (window.confirm(tr('Delete the account of {name}? Their name, email and password are deleted. This cannot be undone.', { name: u.name }))) {
       run(async () => { await api('DELETE', `/users/${u.id}`); await list.reload(); });
     }
   };
@@ -140,8 +142,8 @@ function People({ me }) {
               {all.map((u) => (
                 <li key={u.id}>
                   <div><strong>{u.name}</strong><small>{u.email}</small></div>
-                  <span className="tag">{ROLE[u.role] || u.role}</span>
-                  {u.id !== me.id && <button className="btn small" onClick={() => remove(u)} disabled={busy}>{tr('Remove')}</button>}
+                  <span className="tag">{u.active ? ROLE[u.role] || u.role : tr('Closed account')}</span>
+                  {u.id !== me.id && <button className="btn small" onClick={() => remove(u)} disabled={busy}>{tr('Delete')}</button>}
                 </li>
               ))}
             </ul>

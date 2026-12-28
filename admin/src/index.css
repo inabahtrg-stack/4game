@@ -144,3 +144,9 @@ legend { font: 700 1.25rem/1.1 var(--head); margin-bottom: 8px; overflow-wrap: a
   .dash { display: block; } .dash > main { padding: 20px 16px 64px; }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px 0; } .sidebar nav { order: 3; flex-basis: 100%; display: flex; overflow-x: auto; } .sidebar nav svg { display: none; }
 }
+
+/* Privacy notice, terms and consent */
+.tick { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0; } .tick input { width: 24px; height: 24px; flex: none; margin: 0; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; } .legal-links a { color: inherit; padding: 6px 0; } .phone > footer { padding-top: 12px; padding-bottom: 24px; color: var(--quiet); } .sidebar .legal-links { padding: 0 10px; color: #d7e6dd; }
+.legal { max-width: 68ch; } .legal h2 { margin: 28px 0 8px; } .legal ul { padding-left: 1.2em; } .legal li { margin: 6px 0; } .legal p { margin: 8px 0; }
+.rows li > .teamdata { flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: 14px; } .teamdata h3 { margin-top: 24px; } .teamdata .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

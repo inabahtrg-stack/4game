@@ -23,6 +23,17 @@ Texts are in English in the code. Bahasa Melayu is in `admin/src/ms.json`, and a
 
 The website finds the API through `REACT_APP_API_URL` in `admin/.env.production`. A value set on Vercel wins over it.
 
+## Before a public launch
+
+Set these on Vercel. The privacy notice and the terms (`admin/src/Legal.jsx`) show them.
+
+| Name | Value |
+| --- | --- |
+| `REACT_APP_OPERATOR_NAME` | The person or business that runs the site |
+| `REACT_APP_OPERATOR_CONTACT` | An email or phone number for questions about personal data |
+
+Adding adverts, analytics or payments changes the privacy notice too.
+
 ## Run it on your computer
 
 Put the settings above in a file named `.env`, then:

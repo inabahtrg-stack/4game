@@ -50,7 +50,10 @@ const Team = mongoose.model('Team', new Schema({
   email: { type: String, trim: true, maxlength: 200 },
   phone: { type: String, trim: true, maxlength: 40 },
   squad: [{ _id: false, name: { type: String, trim: true, maxlength: 80 }, number: Number }],
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' }
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  // When the person who registered agreed to the privacy notice, and said the players agreed.
+  consentAt: Date,
+  playersConsentAt: Date
 }, { timestamps: true }));
 
 // Where a knockout place comes from: the winner or loser of a match, or a pool rank.

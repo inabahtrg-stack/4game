@@ -3,9 +3,54 @@ import { api, useAction, useLoad } from './api';
 import { SponsorEditor } from './Sponsors';
 import { ShareLink } from './share';
 import { tr, trName } from './i18n';
+import { parseSquad } from './squad';
 import { Alert, Empty, Field, Loading, MatchRow, STATUS, TYPES, date, isoLocal, time } from './ui';
 
 const NUMBERS = ['maxTeams', 'matchMinutes', 'breakMinutes', 'poolCount', 'qualifiersPerPool'];
+
+// Corrects or deletes the personal data of one team, at any time. Results stay.
+function TeamData({ team, onDone }) {
+  const stats = useLoad(`/tournaments/${team.tournamentId}/stats`);
+  const { busy, error, run } = useAction();
+  const act = (method, path, body) => run(async () => { await api(method, `/teams/${team._id}${path}`, body); await Promise.all([stats.reload(), onDone()]); });
+  const names = [...team.squad.map((p) => p.name), ...(stats.data || []).filter((p) => p.teamName === team.name).map((p) => p.player)];
+  const players = names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
+  const save = (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    act('PUT', '', { ...f, squad: parseSquad(f.squad) });
+  };
+  return (
+    <div className="teamdata">
+      <form onSubmit={save} key={team.updatedAt}>
+        <div className="grid2">
+          <Field label={tr('Contact person')}><input name="contactPerson" defaultValue={team.contactPerson} maxLength={120} /></Field>
+          <Field label={tr('Phone')}><input name="phone" type="tel" defaultValue={team.phone} maxLength={40} /></Field>
+          <Field label={tr('Email (optional)')}><input name="email" type="email" defaultValue={team.email} maxLength={200} /></Field>
+        </div>
+        <Field label={tr('Players (optional)')} hint={tr('One player on each line, for example: 10 Ali. Everyone can see this list. For junior teams, write only a first name or a shirt number.')}>
+          <textarea name="squad" rows={5} defaultValue={team.squad.map((p) => [p.number, p.name].filter(Boolean).join(' ')).join('\n')} />
+        </Field>
+        <button className="btn primary" disabled={busy}>{tr('Save')}</button>
+      </form>
+      <Alert>{error}</Alert>
+      <h3>{tr('Delete personal data')}</h3>
+      <p>{tr('Names are taken out of the team list, the match events and the statistics. Scores and results stay.')}</p>
+      <div className="chips">
+        {players.map((name) => (
+          <button key={name} className="btn small" disabled={busy}
+            onClick={() => window.confirm(tr('Delete {name} from this tournament? This cannot be undone.', { name })) && act('POST', '/forget', { player: name })}>
+            {tr('Delete {name}', { name })}
+          </button>
+        ))}
+        <button className="btn small" disabled={busy}
+          onClick={() => window.confirm(tr('Delete the contact details and all player names of {name}? This cannot be undone.', { name: team.name })) && act('POST', '/forget', {})}>
+          {tr('Delete contact and all players')}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function ManageTournament({ id, tab = 'today' }) {
   const state = useLoad(`/tournaments/${id}`, 30);
@@ -166,6 +211,7 @@ function Settings({ t, reload }) {
 function ManageTeams({ t, reload }) {
   const state = useLoad(`/tournaments/${t._id}/teams`, 30);
   const { busy, error, run } = useAction();
+  const [shown, setShown] = useState('');
   const locked = ['active', 'completed'].includes(t.status);
   const refresh = () => Promise.all([state.reload(), reload()]);
   const act = (method, path, body) => run(async () => { await api(method, path, body); await refresh(); });
@@ -218,9 +264,11 @@ function ManageTeams({ t, reload }) {
                         <strong>{x.name}</strong>
                         <small>{[x.state, x.contactPerson, x.phone, x.email, x.squad.length > 0 && tr('{n} players', { n: x.squad.length })].filter(Boolean).join(', ')}</small>
                       </div>
+                      <button className="btn small" aria-expanded={shown === x._id} onClick={() => setShown(shown === x._id ? '' : x._id)}>{tr('Details')}</button>
                       {!locked && status !== 'approved' && <button className="btn small primary" disabled={busy} onClick={() => act('PUT', `/teams/${x._id}`, { status: 'approved' })}>{tr('Approve')}</button>}
                       {!locked && status !== 'rejected' && <button className="btn small" disabled={busy} onClick={() => act('PUT', `/teams/${x._id}`, { status: 'rejected' })}>{status === 'pending' ? tr('Reject') : tr('Take out')}</button>}
                       {!locked && status === 'rejected' && <button className="btn small" disabled={busy} onClick={() => act('DELETE', `/teams/${x._id}`)}>{tr('Delete')}</button>}
+                      {shown === x._id && <TeamData team={x} onDone={refresh} />}
                     </li>
                   ))}
                 </ul>
