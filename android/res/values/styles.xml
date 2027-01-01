@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pine">#0d3b2e</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/pine</item>
+        <item name="android:colorPrimaryDark">@color/pine</item>
+        <item name="android:windowBackground">@color/pine</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
+</resources>
