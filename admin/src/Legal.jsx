@@ -7,11 +7,11 @@ const CONTACT = process.env.REACT_APP_OPERATOR_CONTACT;
 
 const who = {
   en: [
-    `${NAME ? `4Game is run by ${NAME}.` : '4Game provides this site.'} The organiser of each tournament decides which teams take part and handles their registrations.`,
+    `${NAME ? `4Game is made by A.N.Q Enterprise and run by ${NAME}.` : '4Game is made by A.N.Q Enterprise.'} The organiser of each tournament decides which teams take part and handles their registrations.`,
     CONTACT ? `Contact: ${CONTACT}. You can also ask the organiser of your tournament.` : 'For any question about your data, ask the organiser of your tournament, the person who gave you the registration link.'
   ],
   ms: [
-    `${NAME ? `4Game dikendalikan oleh ${NAME}.` : '4Game menyediakan laman ini.'} Penganjur setiap kejohanan menentukan pasukan yang menyertai dan mengurus pendaftaran mereka.`,
+    `${NAME ? `4Game dibangunkan oleh A.N.Q Enterprise dan dikendalikan oleh ${NAME}.` : '4Game dibangunkan oleh A.N.Q Enterprise.'} Penganjur setiap kejohanan menentukan pasukan yang menyertai dan mengurus pendaftaran mereka.`,
     CONTACT ? `Hubungi: ${CONTACT}. Anda juga boleh bertanya kepada penganjur kejohanan anda.` : 'Untuk sebarang soalan tentang data anda, tanya penganjur kejohanan anda, iaitu orang yang memberi anda pautan pendaftaran.'
   ]
 };

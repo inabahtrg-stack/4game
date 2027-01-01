@@ -1,5 +1,5 @@
 // Keeps the page itself on the phone, so that a referee can open it again without internet.
-const CACHE = '4game-v1';
+const CACHE = '4game-v2';
 const findFiles = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[0]);
 
 // The first visit is already over when this starts, so it fetches the page and its files itself.
@@ -11,7 +11,7 @@ async function savePage() {
   await cache.addAll(files);
   for (const file of files.filter((f) => f.endsWith('.css'))) {
     const css = await (await cache.match(file)).text();
-    await cache.addAll([...new Set(findFiles(css, /\/static\/media\/[\w./-]+latin-\d[\w./-]+woff2/g))]);
+    await cache.addAll([...new Set(findFiles(css, /\/static\/media\/[\w./-]+(?:latin-\d[\w./-]+woff2|\.svg)/g))]);
   }
 }
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(savePage()); });

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { api, useAction, useLoad } from './api';
 import { tr } from './i18n';
 import { Account, Icon, LangButton, Login, NotFound, ROLE } from './App';
-import { Alert, Empty, Field, Loading, STATUS, date } from './ui';
+import { Alert, Empty, Field, Loading, MadeBy, STATUS, date } from './ui';
 import ManageTournament, { TournamentForm } from './Manage';
 import Match from './Match';
 import { LegalLinks } from './Legal';
@@ -41,6 +41,7 @@ export default function Dashboard({ path: [page, id, tab], user }) {
         </nav>
         <LangButton />
         <LegalLinks />
+        <MadeBy />
       </aside>
       <main>{view}</main>
     </div>

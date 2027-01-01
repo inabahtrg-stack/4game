@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, session, useAction, useLoad } from './api';
-import { Alert, Empty, Field, Loading, MatchRow, STATUS, date } from './ui';
+import { Alert, Empty, Field, Loading, MatchRow, STATUS, date, MadeBy } from './ui';
 import Tournament from './Tournament';
 import Match from './Match';
 import Screen from './Screen';
@@ -73,7 +73,7 @@ function PhoneApp({ path: [page, id, tab], user }) {
         </div>
       </header>
       <main className="wrap">{view}</main>
-      <footer className="wrap"><LegalLinks /></footer>
+      <footer className="wrap"><MadeBy /><LegalLinks /></footer>
       <nav className="bottom" aria-label={tr('Menu')}>
         {link('', tr('Tournaments'), 'cup')}
         {user?.role === 'referee' && link('my-matches', tr('My matches'), 'whistle')}

@@ -11,6 +11,11 @@ export const isoLocal = (v) => (v ? new Date(new Date(v).getTime() + 8 * 3600000
 export const STATUS = { draft: tr('Draft'), registration: tr('Registration open'), active: tr('In progress'), completed: tr('Finished') };
 export const TYPES = { pools: tr('Pools, then knockout'), league: tr('League'), knockout: tr('Knockout') };
 
+// The mark of the maker, on every page. It is not a registered trademark, so no (R) or (TM).
+export const MadeBy = () => (
+  <p className="madeby"><span className="anq" aria-hidden="true" /><span>{tr('By')} <strong>A.N.Q Enterprise</strong></span></p>
+);
+
 export const Alert = ({ children }) => (children ? <p className="alert" role="alert">{children}</p> : null);
 export const Empty = ({ title, children }) => (
   <div className="empty"><strong>{title}</strong>{children && <p>{children}</p>}</div>

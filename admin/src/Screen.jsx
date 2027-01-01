@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLoad } from './api';
 import { tr, trName } from './i18n';
-import { Loading, time } from './ui';
+import { Loading, MadeBy, time } from './ui';
 
 const SECONDS = 12;
 const chunk = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
@@ -68,7 +68,7 @@ export default function Screen({ id }) {
 
   return (
     <div className="screen">
-      <header><strong>{t.data.name}</strong><h1>{title}</h1></header>
+      <header><div><strong>{t.data.name}</strong><h1>{title}</h1></div><MadeBy /></header>
       <div className="stage" key={step % (slides.length || 1)}>{body}</div>
       <footer>
         {logos.length > 0

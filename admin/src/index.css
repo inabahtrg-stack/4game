@@ -150,3 +150,9 @@ legend { font: 700 1.25rem/1.1 var(--head); margin-bottom: 8px; overflow-wrap: a
 .legal-links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; } .legal-links a { color: inherit; padding: 6px 0; } .phone > footer { padding-top: 12px; padding-bottom: 24px; color: var(--quiet); } .sidebar .legal-links { padding: 0 10px; color: #d7e6dd; }
 .legal { max-width: 68ch; } .legal h2 { margin: 28px 0 8px; } .legal ul { padding-left: 1.2em; } .legal li { margin: 6px 0; } .legal p { margin: 8px 0; }
 .rows li > .teamdata { flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: 14px; } .teamdata h3 { margin-top: 24px; } .teamdata .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* The maker's mark. The drawing is a mask, so it takes the colour of the text. */
+.anq { display: inline-block; width: 50px; aspect-ratio: 566 / 225; flex: none; background: currentColor; -webkit-mask: url('./anq.svg') center / contain no-repeat; mask: url('./anq.svg') center / contain no-repeat; }
+.madeby { display: flex; align-items: center; gap: 10px; font-size: .9rem; margin: 0 0 4px; } .sidebar .madeby { padding: 0 10px; margin-top: auto; flex-wrap: wrap; color: #d7e6dd; }
+.splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; background: var(--pine); color: #fff; } .splash .logo { font-size: 4rem; } .splash .madeby { flex-direction: column; font-size: 1.1rem; } .splash .anq { width: 110px; }
+.screen header { display: flex; justify-content: space-between; align-items: flex-start; gap: 2em; } .screen .madeby { font-size: .9em; color: #c9dcd1; margin: 0; } .screen .madeby .anq { width: 4em; }

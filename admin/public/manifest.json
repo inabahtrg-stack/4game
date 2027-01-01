@@ -1,7 +1,7 @@
 {
   "name": "4Game Rugby Tournaments",
   "short_name": "4Game",
-  "description": "Rugby fixtures, live scores and standings",
+  "description": "Rugby fixtures, live scores and standings, by A.N.Q Enterprise",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d3b2e",
